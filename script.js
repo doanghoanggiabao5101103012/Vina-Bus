@@ -10,7 +10,7 @@ const CFG = {
   nguongM: 300,                                        // cách node đi bộ gần nhất quá mức này thì từ chối
   mau: { dau: "gold", cuoi: "orange" },
 };
-//Nạp dữ liệu trước để sử dụng và đồng bộ
+//Nạp dữ liệu trước để sử dụng
 async function taiSanDuLieu() {
     const [resMap, resDuongBus, resTuyen] = await Promise.all([
         fetch('data/A..MapNode.txt'),
@@ -284,13 +284,12 @@ async function hienKetQua() {
     lopKetQua.clearLayers();   // xóa nét vẽ của lần tìm trước
     state.ketQua = [];         // xóa kết quả lần trước
 
-    await timDuongWasm(state.diem.dau.id, state.diem.cuoi.id);   // chạy WASM và lấy các đoạn đã phân tích
+    await timDuongWasm(state.diem.dau.id, state.diem.cuoi.id);   // chạy WASM và lấy nội dung file kết quả ảo
     docKetQua(); 
-    
-    const doanDuong = state.ketQua;   // đọc kết quả từ file ảo -> state.ketQua
+
     const tomTat = [];   // chứa mô tả từng đoạn theo thứ tự lộ trình
 
-    for (const doan of doanDuong) {   // duyệt từng đoạn đường theo thứ tự
+    for (const doan of state.ketQua) {   // duyệt từng đoạn đường theo thứ tự
       const chu = doan.route === -1 ? veDiBo(doan) : veXeBuyt(doan);   // route -1 là đi bộ, route khác là đi xe buýt
       tomTat.push(chu);   // thêm mô tả đoạn vào tóm tắt
     } 
@@ -323,7 +322,7 @@ appReady.catch(error => {
 
 
 //Luồng hoạt động
-//button  trả về cho ô vị trí 2 node gần dg nhất ( lưu vào state.diem)
+//ghim hoặc nhập tay -> lưu tọa độ vào state.diem
 //bấm tìm đường sẽ gọi hàm hiển thị kết quả (hienKetQua)
 // -> chạy hàm tìm đường wasm   (timduongWasm) 
 // -> trở lại hàm hiển thị kết quả 
@@ -333,6 +332,6 @@ appReady.catch(error => {
 
 //================= Các bước chạy của javascript  =================
 //1. Chạy các hàm nạp dữ liệu vào state (docGraph, docbusRoute, docRoutes) 
-//2. tạo Wasm và nạp đồ thị WASM (naopDoThiVaoWasm) 
+//2 tải file WASM và chép dữ liệu vào filesystem ảo
 //3. Nhận điểm đầu và cuối từ ghim hoặc nhập tay, lưu vào state.diem (tọa độ ban đầu, id node gần nhất, khoảng cách đến node đó)
 //4. Thực hiện luồng hoạt động khi bấm Tìm đường (hienKetQua)
