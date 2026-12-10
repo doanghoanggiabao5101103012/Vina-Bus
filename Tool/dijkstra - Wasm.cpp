@@ -13,7 +13,7 @@ using namespace std;
 const int maxN = 1e5 + 1;
 const double inf = 1e18;
 const char nl = '\n';
-const double HE_SO_DI_BO = 5.0;     //  1 m đi bộ "mệt" bằng 3 m đi bus
+const double HE_SO_DI_BO = 5.0;     //  1 m đi bộ "mệt" bằng 5 m đi bus
 const double PHAT_LEN_XE = 500.0;   //  phạt mỗi lần lên xe / đổi tuyến
 
 int dinh, canh;
@@ -28,7 +28,6 @@ struct Edge {
     int id; // bus id, -1 = walking
 };
 
-// [MỚI] trạng thái = (đỉnh, tuyến đang đi)
 typedef pair<int, int> State;
 
 vector<vector<Edge>> E(maxN);
@@ -60,7 +59,6 @@ void input() {
 }
 
 EMSCRIPTEN_KEEPALIVE
-// [SỬA] trả về danh sách (đỉnh, tuyến dùng để đi tới đỉnh đó)
 vector<State> dijkstra(int s, int e) {
     map<State, double> dist;
     map<State, State> trace;
@@ -76,7 +74,7 @@ vector<State> dijkstra(int s, int e) {
         State cur = q.top().second;
         q.pop();
 
-        if (du > dist[cur]) continue;   // bản cũ trong hàng đợi
+        if (du > dist[cur]) continue;  
 
         int u = cur.first, route = cur.second;
         if (u == e) {                   // tới đích: truy vết
@@ -112,25 +110,25 @@ vector<State> dijkstra(int s, int e) {
 
 EMSCRIPTEN_KEEPALIVE
 void output(int s, int e) {
-    ofstream ofile("A..ketqua.txt");    // [SỬA] mở ngay đầu => luôn xóa kết quả cũ
+    ofstream ofile("A..ketqua.txt");    
 
     if (s < 0 || s >= dinh || e < 0 || e >= dinh) {
         cout << "Invalid" << nl;
-        return;                         // file rỗng
+        return;                         
     }
 
     vector<State> path = dijkstra(s, e);
     if (path.empty()) {
         cout << "Unreachable" << nl;
-        return;                         // file rỗng
+        return;                        
     }
 
-    if (path.size() == 1) {             // s == e
+    if (path.size() == 1) {            
         ofile << -1 << " " << s << nl;
         return;
     }
 
-    // [SỬA] tuyến đã nằm sẵn trong path, không cần chosen[] nữa
+
     for (int i = 1; i < (int)path.size(); ++i) {
         int node = path[i].first, route = path[i].second;
         if (i == 1 || route != path[i - 1].second) {
