@@ -1,0 +1,24 @@
+& "C:\Users\Thang\emsdk\emsdk_env.ps1" 
+Nạp môi trường vào file hiện tại
+
+em++ "dijkstra - Wasm.cpp" -O2 -sFORCE_FILESYSTEM=1 -sEXPORTED_RUNTIME_METHODS="FS,ccall" -o dijkstra.js
+biên dịch 2file js và wasm cho webassembly
+
+
+***em++	
+Trình biên dịch C++ của Emscripten, biên dịch C++ sang WebAssembly thay cho g++.
+
+***"dijkstra - Wasm.cpp"	
+File nguồn đầu vào. Phải đặt trong dấu ngoặc kép vì tên có dấu cách.
+
+***-O2	
+Bật tối ưu hóa mức 2: code chạy nhanh hơn, file nhỏ hơn và JS được nén gọn. Bản cũ của bạn nhỏ hơn bản mới vì có tối ưu hóa này.
+
+***-sFORCE_FILESYSTEM=1	
+Bắt buộc đưa hệ thống file ảo (MEMFS) vào bản build. C++ dùng ifstream và ofstream để đọc A..MapNode.txt và ghi A..ketqua.txt, nên cần hệ thống file này.
+
+***-sEXPORTED_RUNTIME_METHODS=FS,ccall	
+Xuất FS và call ra đối tượng Module để JavaScript dùng được. script.js gọi wasm.FS.writeFile(...) và wasm.FS.readFile(...) 
+
+***-o dijkstra.js	
+File đầu ra. Emscripten tạo ra hai file: dijkstra.js (đoạn code nạp và chạy) và dijkstra.wasm (code đã biên dịch).

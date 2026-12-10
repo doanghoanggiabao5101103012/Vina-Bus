@@ -1,0 +1,8 @@
+[out:xml][timeout:90];
+(
+  way["highway"]["highway"!~"motorway|motorway_link|trunk|trunk_link"]["foot"!="no"](10.762,106.690,10.793,106.712);
+  node["highway"="bus_stop"](10.762,106.690,10.793,106.712);
+);
+out body;
+>;
+out skel qt;

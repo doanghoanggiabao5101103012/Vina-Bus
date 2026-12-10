@@ -1,0 +1,31 @@
+[out:xml][timeout:90];
+{{geocodeArea:District 1, Ho Chi Minh City, Vietnam}}->.searchArea;
+
+// 1. Lấy các tuyến xe buýt qua Quận 1
+relation["route"="bus"](area.searchArea)->.busRoutes;
+
+// 2. Lấy các đoạn đường (way) thuộc tuyến buýt nằm trong Quận 1
+way(r.busRoutes)(area.searchArea)->.waysInQ1;
+
+// 3. Lấy các trạm dừng (node) thuộc tuyến buýt hoặc trạm lẻ trong Quận 1
+(
+  node(r.busRoutes)(area.searchArea);
+  node["highway"="bus_stop"](area.searchArea);
+  node["public_transport"="platform"](area.searchArea);
+)->.stopsInQ1;
+
+// 4. Xuất phần thân chính (có đầy đủ <tag>) giống cụm trên của bus.osm
+(
+  .stopsInQ1;
+  .waysInQ1;
+  .busRoutes;
+);
+out body;
+
+// 5. Xuất toàn bộ node tọa độ cấu thành nên các đoạn đường ở dạng rút gọn (skel qt) ở cuối file
+// Bước này vừa giữ đủ 100% tọa độ để không đứt đường, vừa xóa sạch tag đèn đỏ/vạch sang đường
+(
+  node(w.waysInQ1);
+  - .stopsInQ1;
+);
+out skel qt;
