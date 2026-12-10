@@ -1,4 +1,4 @@
-//================= 1. CẤU HÌNH =================
+//1. CẤU HÌNH
 const CFG = {
   fileNode:        null    ,                             // file đồ thị (id lat lon loại)
   fileDuongBus:    null    ,                             // file đường xe bus chạy giữa hai trạm (để vẽ đường cong)
@@ -22,7 +22,6 @@ async function taiSanDuLieu() {
     CFG.fileDuongBus = await resDuongBus.text();
     CFG.fileTuyen = await resTuyen.text();
 }
-
 // Promise báo trạng thái WASM: resolve = đã sẵn sàng, reject = bị lỗi.
 // Khi sẵn sàng, gán các hàm c++  vào wasmReady
 const wasmReady = new Promise((resolve, reject) => {
@@ -31,8 +30,7 @@ const wasmReady = new Promise((resolve, reject) => {
         onAbort: reason => reject(new Error(`WASM dừng bất thường: ${reason}`))
     };
 });
-
-//================= 2. LƯU TRỮ =================
+//2. LƯU TRỮ
 const state = {
   toaDoNode: [],          // toaDoNode[id] = [lat, lon]
   loaiNode: [],           // loaiNode[id]  = 0 (đường bộ) | 1 (trạm bus)
@@ -43,18 +41,15 @@ const state = {
   diem:   { dau: null, cuoi: null },   // mỗi điểm: { toaDo: [lat, lon], id, khoangCach }
   marker: { dau: null, cuoi: null },   // marker Leaflet tương ứng
 };
-
-//================= 3. THAM CHIẾU DOM =================
-const $ = id => document.getElementById(id);
+//3. THAM CHIẾU DOM
+const $ = function (id) { return document.getElementById(id); };
 const el = {
-  panel: $("panel"), btnToggle: $("btnToggle"),
-  btnSwap: $("btnSwap"), btnTim: $("btnTim"), thongBao: $("thongBao"),
-  input: { dau: $("input-dau"), cuoi: $("input-cuoi") },
-  ghim:  { dau: $("ghim-dau"),  cuoi: $("ghim-cuoi") },
-  hint:  { dau: $("hint-dau"),  cuoi: $("hint-cuoi") },
+  panel: $("panel"), btnToggle: $("btnToggle"),btnSwap: $("btnSwap"),btnTim: $("btnTim"),thongBao: $("thongBao"), // panel,nut dong/mo tab,nut swap,nut submit,ô thông báo / tóm tắt lộ trình
+  input: { dau: $("input-dau"), cuoi: $("input-cuoi") },  // ô nhập tọa độ
+  ghim:  { dau: $("ghim-dau"),  cuoi: $("ghim-cuoi")  },  // nút ghim bản đồ
+  hint:  { dau: $("hint-dau"),  cuoi: $("hint-cuoi")  },  // dòng gợi ý dưới ô nhập
 };
-
-//================= 4. BẢN ĐỒ =================
+//4. BẢN ĐỒ
 const map = L.map("map", { zoomControl: false }).setView(CFG.tamBanDo, CFG.zoom);
 L.control.zoom({ position: "topright" }).addTo(map);   // tránh bị bottom sheet che trên điện thoại
 const laDienThoai = window.matchMedia("(max-width: 767px)");   // khớp breakpoint md của Tailwind
@@ -62,23 +57,19 @@ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19, attribution: "© OpenStreetMap contributors",
 }).addTo(map);
 const lopKetQua = L.layerGroup().addTo(map);   // nhóm chứa mọi nét vẽ của kết quả; clearLayers() là xóa sạch kết quả cũ
-
-//================= 5. ĐỌC DỮ LIỆU =================
+//5. ĐỌC DỮ LIỆU
 //cắt nội dung file thành mảng các dòng, bỏ dòng trống
 const dongs = t => t.split(/\r?\n/).filter(l => l.trim() !== "");   //split(/\r?\n/) tách theo xuống dòng (chịu được cả file Windows lẫn Linux); filter bỏ dòng rỗng
-
 //đọc A..MapNode.txt -> lưu tọa độ và loại node trực tiếp vào state
 function docGraph(){
     let L_=dongs(CFG.fileNode);                                     // L_ là mảng các dòng của file; dòng đầu chứa n và m
     const n = L_[0].split(" ")[0];                                  // số lượng node cần đọc
-    
     for (let i = 1; i <= n; i++) {  
         const [id, lat, lon, loai] = L_[i].split(" ").map(Number);   // tách thành ID, vĩ độ, kinh độ, loại rồi đổi sang số
         state.toaDoNode[id] = [lat, lon];                            // lưu tọa độ theo ID node
         state.loaiNode[id] = loai;                                   // lưu loại node theo cùng ID
     }
 }
-
 //đọc A..DườngĐiXeBus.txt -> lưu các điểm xe chạy giữa hai trạm vào state.duongBus
 function docbusRoute(){
     let L_=dongs(CFG.fileDuongBus);                                                   // L_ là mảng dòng của file đường xe buýt
@@ -93,7 +84,6 @@ function docbusRoute(){
         }
     }
 }
-
 //đọc A..CácTuyếnXeBus.txt -> lưu tuyen[route_id] = { ref, name }
 function docRoutes(){
     let L_=dongs(CFG.fileTuyen);                                                     // L_ là mảng dòng của file danh sách tuyến
@@ -102,7 +92,6 @@ function docRoutes(){
         state.tuyen[route_id] = { ref, name };                                       // lưu thông tin tuyến theo route_id
     }
 }
-
 //đọc kết quả WASM -> lưu [{ route, ids, points }] vào state.ketQua
 //mỗi dòng có dạng "route_id id id ..."; route_id = -1 nghĩa là đi bộ
 function docKetQua() {
@@ -130,7 +119,6 @@ function docKetQua() {
         state.ketQua.push({ route, ids, points });   // thêm đoạn đã xử lý vào kết quả
     }
 }
-
 // gọi C++ output(), đọc file kết quả ảo rồi phân tích các đoạn đường
 async function timDuongWasm(idDau, idCuoi) {
     await appReady;
@@ -140,24 +128,21 @@ async function timDuongWasm(idDau, idCuoi) {
     CFG.fileKetQua = wasm.FS.readFile("A..ketqua.txt", { encoding: "utf8" });
 }
 
-//================= 6. TIỆN ÍCH TỌA ĐỘ =================
+//6. TIỆN ÍCH TỌA ĐỘ
 // "10.77, 106.70" -> [10.77, 106.70] ; sai định dạng -> null
 function docToaDo(chuoi) {
   const p = chuoi.trim().split(/[,\s]+/).map(Number);
   return p.length === 2 && p.every(Number.isFinite) ? p : null;
 }
-
 function trongVung([lat, lon]) {
   const b = CFG.bien;
   return lat >= b.latMin && lat <= b.latMax && lon >= b.lonMin && lon <= b.lonMax;
 }
-
 function khoangCachM(a, b) {      // xấp xỉ phẳng, đủ chính xác ở quy mô thành phố
   const dx = (a[1] - b[1]) * 111320 * Math.cos(a[0] * Math.PI / 180);
   const dy = (a[0] - b[0]) * 110540;
   return Math.hypot(dx, dy);
 }
-
 // tọa độ -> id node đi bộ (loại 0) gần nhất
 function timNodeGanNhat(toaDo) {
   let id = -1, min = Infinity;
@@ -168,8 +153,7 @@ function timNodeGanNhat(toaDo) {
   }
   return { id, khoangCach: min };
 }
-
-//================= 7. ĐẶT / HIỂN THỊ ĐIỂM =================
+//7. ĐẶT / HIỂN THỊ ĐIỂM
 // trả về true nếu đặt thành công
 function datDiem(loai, toaDo) {
   if (!trongVung(toaDo)) return baoLoi(loai, "Ngoài vùng có dữ liệu");
@@ -179,13 +163,11 @@ function datDiem(loai, toaDo) {
   veDiem(loai);
   return true;
 }
-
 function baoLoi(loai, msg) {
   el.hint[loai].textContent = msg;
   el.hint[loai].classList.add("text-red-500");
   return false;
 }
-
 // vẽ lại input + gợi ý + marker của một điểm theo state
 function veDiem(loai) {
   const d = state.diem[loai];
@@ -200,31 +182,44 @@ function veDiem(loai) {
   }).bindTooltip(loai === "dau" ? "Điểm đầu" : "Điểm cuối").addTo(map);
 }
 
-//================= 8. CHẾ ĐỘ GHIM =================
+//8. CHẾ ĐỘ GHIM
 function batGhim(loai) {
   const tat = state.dangGhim === loai;            // bấm lại lần nữa = hủy
   state.dangGhim = tat ? null : loai;
-  for (const k of ["dau", "cuoi"]) el.ghim[k].classList.toggle("active", state.dangGhim === k);
+  if (state.dangGhim === "dau") {
+    el.ghim.dau.classList.add("active");
+    el.ghim.cuoi.classList.remove("active");
+  } else if (state.dangGhim === "cuoi") {
+    el.ghim.cuoi.classList.add("active");
+    el.ghim.dau.classList.remove("active");
+  } else {
+    el.ghim.dau.classList.remove("active");
+    el.ghim.cuoi.classList.remove("active");
+  }
   $("map").classList.toggle("dang-ghim", state.dangGhim !== null);
 }
 
 map.on("click", e => {
   if (!state.dangGhim) return;
   const loai = state.dangGhim;
-  if (datDiem(loai, [e.latlng.lat, e.latlng.lng])) batGhim(loai);   // ghim xong tự thoát chế độ
+  const toaDo = [e.latlng.lat, e.latlng.lng];
+  if (datDiem(loai, toaDo)) { batGhim(loai);}    // gọi lại để tắt ghim (vì dangGhim đang bằng loai)
 });
 
 //================= 9. SỰ KIỆN PANEL =================
 // đóng/mở panel
 // hướng trượt + mũi tên do style.css xử lý theo kích thước màn hình
-el.btnToggle.onclick = () => el.panel.classList.toggle("dong");
+el.btnToggle.onclick = function () { el.panel.classList.toggle("dong"); };
 
 // ghim + nhập tay
 for (const loai of ["dau", "cuoi"]) {
   el.ghim[loai].onclick = () => batGhim(loai);
   el.input[loai].onchange = () => {
     const toaDo = docToaDo(el.input[loai].value);
-    if (!toaDo) return baoLoi(loai, "Nhập dạng: vĩ độ, kinh độ");
+    if (!toaDo){
+      baoLoi(loai, "Nhập dạng: vĩ độ, kinh độ");
+      return;
+    }
     datDiem(loai, toaDo);
   };
 }
@@ -237,12 +232,24 @@ el.btnSwap.onclick = () => {
 
 // tìm đường
 el.btnTim.onclick = () => {
-  const { dau, cuoi } = state.diem;
-  if (!dau || !cuoi) { el.thongBao.textContent = "Hãy chọn đủ điểm đầu và điểm cuối."; return; }
-  // điện thoại: chừa thêm đáy bằng chiều cao bottom sheet (35%) để 2 điểm không bị che
-  const chuaDay = laDienThoai.matches && !el.panel.classList.contains("dong") ? window.innerHeight * 0.35 : 0;
-  map.fitBounds(L.latLngBounds([dau.toaDo, cuoi.toaDo]), {
-    maxZoom: 17, paddingTopLeft: [60, 60], paddingBottomRight: [60, 60 + chuaDay],
+  const diemDau  = state.diem.dau;
+  const diemCuoi = state.diem.cuoi;
+  // chưa đủ 2 điểm thì nhắc người dùng
+  if (diemDau === null || diemCuoi === null) {
+    el.thongBao.textContent = "Hãy chọn đủ điểm đầu và điểm cuối.";
+    return;
+  }
+  // co khung bản đồ cho thấy cả 2 điểm.
+  // nếu đang dùng điện thoại và panel còn mở, chừa thêm phần đáy (35% chiều cao)
+  // để 2 điểm không bị bottom sheet che mất
+  let chuaDay = 0;
+  if (laDienThoai.matches === true && el.panel.classList.contains("dong") === false) {
+    chuaDay = window.innerHeight * 0.35;
+  }
+  map.fitBounds(L.latLngBounds([diemDau.toaDo, diemCuoi.toaDo]), {
+    maxZoom: 17,
+    paddingTopLeft: [60, 60],
+    paddingBottomRight: [60, 60 + chuaDay],
   });
   hienKetQua();                                   // chạy WASM rồi vẽ các đoạn đường
 };
