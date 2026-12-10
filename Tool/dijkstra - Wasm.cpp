@@ -13,7 +13,7 @@ using namespace std;
 const int maxN = 1e5 + 1;
 const double inf = 1e18;
 const char nl = '\n';
-const double HE_SO_DI_BO = 5.0;     //  1 m đi bộ  bằng 5 m đi bus
+const double HE_SO_DI_BO = 5.0;     //  1 m đi bộ "mệt" bằng 3 m đi bus
 const double PHAT_LEN_XE = 500.0;   //  phạt mỗi lần lên xe / đổi tuyến
 
 int dinh, canh;
