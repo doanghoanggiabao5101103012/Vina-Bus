@@ -1,15 +1,4 @@
-// ============================================================
-//  VINA-BUS : TÌM ĐƯỜNG XE BUÝT (bản script đơn giản, dễ đọc)
-//  Cấu trúc file gồm các phần, đánh số từ 1 đến 11:
-//  1. Cấu hình  ->  2. Trạng thái  ->  3. DOM  ->  4. Bản đồ
-//  5. Đọc dữ liệu  ->  6. Tiện ích tọa độ  ->  7. Đặt điểm
-//  8. Chế độ ghim  ->  9. Sự kiện panel  ->  10. Vẽ kết quả
-//  11. Khởi động
-// ============================================================
-
-
-// ================= 1. CẤU HÌNH =================
-// Mọi hằng số chỉnh sửa được đều để ở đây, không rải rác trong code.
+//================= 1. CẤU HÌNH =================
 const CFG = {
   fileNode:        null    ,                             // file đồ thị (id lat lon loại)
   fileDuongBus:    null    ,                             // file đường xe bus chạy giữa hai trạm (để vẽ đường cong)
@@ -29,44 +18,21 @@ async function taiSanDuLieu() {
         fetch('data/A..CácTuyếnXeBus.txt')
     ]);
 
-    for (const [url, response] of [
-        ['data/A..MapNode.txt', resMap],
-        ['data/A..DườngĐiXeBus.txt', resDuongBus],
-        ['data/A..CácTuyếnXeBus.txt', resTuyen],
-    ]) {
-        if (!response.ok) throw new Error(`Không tải được ${url}: HTTP ${response.status}`);
-    }
-
     CFG.fileNode = await resMap.text();
     CFG.fileDuongBus = await resDuongBus.text();
     CFG.fileTuyen = await resTuyen.text();
 }
 
-let resolveWasmReady;
-let rejectWasmReady;
+// Promise báo trạng thái WASM: resolve = đã sẵn sàng, reject = bị lỗi.
+// Khi sẵn sàng, gán các hàm c++  vào wasmReady
 const wasmReady = new Promise((resolve, reject) => {
-    resolveWasmReady = resolve;
-    rejectWasmReady = reject;
+    window.Module = {
+        onRuntimeInitialized: () => resolve(window.Module),
+        onAbort: reason => reject(new Error(`WASM dừng bất thường: ${reason}`))
+    };
 });
-const wasmModule = window.Module || {};
-const onWasmRuntimeInitialized = wasmModule.onRuntimeInitialized;
-const onWasmAbort = wasmModule.onAbort;
 
-wasmModule.onRuntimeInitialized = () => {
-    if (typeof onWasmRuntimeInitialized === "function") onWasmRuntimeInitialized();
-    resolveWasmReady(wasmModule);
-};
-wasmModule.onAbort = reason => {
-    if (typeof onWasmAbort === "function") onWasmAbort(reason);
-    rejectWasmReady(new Error(`WASM dừng bất thường: ${reason}`));
-};
-window.Module = wasmModule;
-
-if (wasmModule._input && wasmModule._output && wasmModule.FS) {
-    resolveWasmReady(wasmModule);
-}
-
-//================= 2. TRẠNG THÁI =================
+//================= 2. LƯU TRỮ =================
 const state = {
   toaDoNode: [],          // toaDoNode[id] = [lat, lon]
   loaiNode: [],           // loaiNode[id]  = 0 (đường bộ) | 1 (trạm bus)
@@ -141,14 +107,17 @@ function docRoutes(){
 //mỗi dòng có dạng "route_id id id ..."; route_id = -1 nghĩa là đi bộ
 function docKetQua() {
     const L_ = dongs(CFG.fileKetQua);                                              // tách kết quả WASM thành từng dòng; mỗi dòng là một đoạn đường
-    state.ketQua = [];                                                            // bỏ kết quả lần trước trước khi nạp kết quả mới
 
     for (let i = 0; i < L_.length; i++) {                                         // mỗi dòng là một loại đường (bus/ walk) và các ID node liên quan
         const [route, ...ids] = L_[i].split(" ").map(Number);                     // route_id đứng đầu; ...ids gom các ID node còn lại
         let points;                                                               // danh sách tọa độ [lat, lon] để vẽ đoạn này
 
-        if (route === -1) {                                                       // đoạn đi bộ
-            points = ids.map(id => state.toaDoNode[id]);
+        // đoạn đi bộ
+        if (route === -1) {
+            points = [];                          // tạo mảng rỗng trước để push được
+            for (const id of ids) {               // lấy lần lượt từng id
+                points.push(state.toaDoNode[id]); // đổi id thành tọa độ vì bản đồ vẽ theo tọa độ
+            }
         } else {                                                                  // đoạn xe buýt: ghép tọa độ trạm với các điểm xe chạy ở giữa
             points = [state.toaDoNode[ids[0]]];                                   // tọa độ trạm lên xe
             for (let k = 0; k + 1 < ids.length; k++) {                            // xử lý từng cặp trạm liền kề
@@ -157,42 +126,18 @@ function docKetQua() {
                 points.push(state.toaDoNode[ids[k + 1]]);   // thêm tọa độ trạm kế tiếp
             }
         }
-
+        
         state.ketQua.push({ route, ids, points });   // thêm đoạn đã xử lý vào kết quả
     }
 }
 
-let wasmDaNapDoThi = false;
-
-// chép đồ thị vào filesystem ảo rồi gọi C++ input() đúng một lần
-async function napDoThiVaoWasm() {
-    const wasm = await wasmReady;
-    if (wasmDaNapDoThi) return wasm;
-
-    wasm.FS.writeFile("A..MapNode.txt", CFG.fileNode);
-    wasm._input();
-    wasmDaNapDoThi = true;
-    return wasm;
-}
-
 // gọi C++ output(), đọc file kết quả ảo rồi phân tích các đoạn đường
 async function timDuongWasm(idDau, idCuoi) {
-    if (!Number.isInteger(idDau) || !Number.isInteger(idCuoi)) {
-        throw new TypeError("ID điểm đầu và điểm cuối phải là số nguyên.");
-    }
-
     await appReady;
-    const wasm = await napDoThiVaoWasm();
+    const wasm = await wasmReady;
+    
     wasm._output(idDau, idCuoi);
     CFG.fileKetQua = wasm.FS.readFile("A..ketqua.txt", { encoding: "utf8" });
-
-    if (!CFG.fileKetQua.trim()) {
-        state.ketQua = [];
-        throw new Error("Không tìm thấy đường đi giữa hai node.");
-    }
-
-    docKetQua();
-    return state.ketQua;
 }
 
 //================= 6. TIỆN ÍCH TỌA ĐỘ =================
@@ -315,6 +260,7 @@ function veDiBo(doan) {
   return "Đi bộ";   // chữ tóm tắt để hiện trên panel
 }
 
+
 //vẽ đoạn đi xe buýt: nét xanh dương cùng trạm lên và trạm xuống
 function veXeBuyt(doan) {
   const tuyenXe = state.tuyen[doan.route] || { ref: doan.route, name: "" };   // thiếu thông tin tuyến thì dùng route_id
@@ -323,8 +269,10 @@ function veXeBuyt(doan) {
 
   L.polyline(doan.points, { color: "blue", weight: 5 })   // nét xanh dương nối các điểm xe chạy
     .bindTooltip("Tuyến " + tuyenXe.ref + ": " + tuyenXe.name).addTo(lopKetQua);   // rê chuột vào để hiện số hiệu và tên tuyến
+
   veTram(state.toaDoNode[tramLen], "Lên xe tuyến " + tuyenXe.ref + " (trạm " + tramLen + ")");
   veTram(state.toaDoNode[tramXuong], "Xuống xe (trạm " + tramXuong + ")");
+  
   return "Xe buýt " + tuyenXe.ref + " (" + soChang + " chặng)";   // chữ tóm tắt để hiện trên panel
 }
 
@@ -333,24 +281,24 @@ async function hienKetQua() {
   el.btnTim.disabled = true;
   el.thongBao.textContent = "Đang tìm đường...";
 
-  try {
-    const doanDuong = await timDuongWasm(state.diem.dau.id, state.diem.cuoi.id);   // chạy WASM và lấy các đoạn đã phân tích
     lopKetQua.clearLayers();   // xóa nét vẽ của lần tìm trước
+    state.ketQua = [];         // xóa kết quả lần trước
+
+    await timDuongWasm(state.diem.dau.id, state.diem.cuoi.id);   // chạy WASM và lấy các đoạn đã phân tích
+    docKetQua(); 
+    
+    const doanDuong = state.ketQua;   // đọc kết quả từ file ảo -> state.ketQua
     const tomTat = [];   // chứa mô tả từng đoạn theo thứ tự lộ trình
 
     for (const doan of doanDuong) {   // duyệt từng đoạn đường theo thứ tự
       const chu = doan.route === -1 ? veDiBo(doan) : veXeBuyt(doan);   // route -1 là đi bộ, route khác là đi xe buýt
       tomTat.push(chu);   // thêm mô tả đoạn vào tóm tắt
-    }
+    } 
 
     el.thongBao.textContent = tomTat.join(" → ");   // nối các đoạn bằng mũi tên
-  } catch (error) {
-    console.error("Lỗi khi tìm hoặc vẽ đường:", error);
-    el.thongBao.textContent = error.message || "Không thể tìm đường.";
-  } finally {
     el.btnTim.disabled = false;
-  }
-}
+} 
+
 
 //================= 11. KHỞI ĐỘNG =================
 // tải các file đầu vào lúc mở trang; kết quả tuyến được tính lại mỗi lần bấm Tìm đường
@@ -360,7 +308,11 @@ async function main() {
   docGraph();       // nạp node vào state
   docbusRoute();    // nạp các điểm xe chạy giữa hai trạm
   docRoutes();      // nạp số hiệu và tên tuyến
-  await napDoThiVaoWasm();   // nạp đồ thị vào WASM trước lần tìm đường đầu tiên
+
+  const wasm = await wasmReady;   // await: chờ WASM sẵn sàng
+  // chép đồ thị vào filesystem ảo vì C++ đọc dữ liệu từ file
+  wasm.FS.writeFile("A..MapNode.txt", CFG.fileNode);
+  wasm._input();        
 }
 
 const appReady = main();
@@ -369,3 +321,18 @@ appReady.catch(error => {
   el.thongBao.textContent = "Không tải được dữ liệu hoặc khởi tạo WASM.";
 });
 
+
+//Luồng hoạt động
+//button  trả về cho ô vị trí 2 node gần dg nhất ( lưu vào state.diem)
+//bấm tìm đường sẽ gọi hàm hiển thị kết quả (hienKetQua)
+// -> chạy hàm tìm đường wasm   (timduongWasm) 
+// -> trở lại hàm hiển thị kết quả 
+// -> đọc kết quả (docketQua) từ file ảo -> lưu vào state.ketQua
+// -> vẽ các đoạn đường đi bộ và xe buýt lên bản đồ dựa trên state.KetQua nhận về (veDiBo, veXeBuyt) 
+
+
+//================= Các bước chạy của javascript  =================
+//1. Chạy các hàm nạp dữ liệu vào state (docGraph, docbusRoute, docRoutes) 
+//2. tạo Wasm và nạp đồ thị WASM (naopDoThiVaoWasm) 
+//3. Nhận điểm đầu và cuối từ ghim hoặc nhập tay, lưu vào state.diem (tọa độ ban đầu, id node gần nhất, khoảng cách đến node đó)
+//4. Thực hiện luồng hoạt động khi bấm Tìm đường (hienKetQua)
